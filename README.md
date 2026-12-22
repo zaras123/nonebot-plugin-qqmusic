@@ -1,0 +1,229 @@
+<p align="center">
+  <a href="https://nonebot.dev">
+    <img src="https://nonebot.dev/logo.png" width="120" alt="NoneBot">
+  </a>
+</p>
+
+<h1 align="center">nonebot-plugin-qqmusic</h1>
+
+<p align="center">✨ 多音源点歌 · 歌词 · MV · 本机曲库 ✨</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/zaras123/qqmusic-plugin.svg" alt="license"></a>
+  <a href="https://pypi.org/project/nonebot-plugin-qqmusic/"><img src="https://img.shields.io/pypi/v/nonebot-plugin-qqmusic.svg" alt="pypi"></a>
+  <img src="https://img.shields.io/badge/python-3.10+-blue.svg" alt="python">
+  <img src="https://img.shields.io/badge/nonebot-2.5.0-blue.svg" alt="nonebot">
+</p>
+
+> [!TIP]
+> **🎁 惊喜彩蛋｜记得打开「？？？」！**
+>
+> 前往 NoneBot 的 `.env` / `.env.prod`，在 `QQMUSIC` 配置项里加入 `"unlockV2": true`，保存后重启机器人。惊喜留给你自己发现。
+
+> [!CAUTION]
+> **AI 辅助开发声明**
+>
+> **本插件部分代码由 AI 辅助完成。** 可能存在尚未发现的逻辑缺陷、兼容性或安全问题，请在理解并审查代码后部署，不要将未经验证的代码直接用于生产或商业项目。发现问题欢迎通过 Issue 反馈或提交修复。
+>
+> 本项目仅供技术学习与交流，请遵守相关法律法规和平台用户协议，勿用于侵犯他人权益的用途。
+
+## 使用方式
+
+通用：
+
+- 发送 `#qqm帮助` 查看帮助入口，`#qqm帮助 全部` 查看完整命令清单
+- 发送 `#qqm点歌 晴天` 搜索，再发送 `#qqm听1` 播放；`#qqm播放 晴天` 可直接播放第一首
+- 发送 `#qqm歌词1`、`#qqm试听1`、`#qqm海报1`、`#qqmMV` 查看歌词、试听副歌、生成海报或播放 MV
+- 发送音乐分享卡片或 QQ 音乐链接自动解析播放
+
+OneBot V11：
+
+- 通过 NapCat / Lagrange / LLOneBot 等实现接入 NoneBot，支持语音、文件、视频发送与原生 QQ 音乐卡
+- 完整命令、AI 翻唱、MCP 工具与本机曲库 WebUI 见下文
+
+## API 与用户群
+
+**插件开源，配套的 `qqmusic-api-enhanced` 后端 API 不开源。** 使用前请加入 [QQ 用户群](https://qm.qq.com/q/GKxEVvF8Ua)，申请 **API 地址和 Token**。群内提供使用反馈与更新通知。
+
+拿到 API 地址与 Token 后，按「配置项」填写 `QQMUSIC_API_BASE` 与 `QQMUSIC_API_TOKEN`，不要把 Token 发到聊天或截图里。
+
+## 配置项
+
+配置方式：直接在 NoneBot 全局配置文件（`.env` 或 `.env.prod`）中添加以下配置项即可，完整示例见 [nonebot.env.example](nonebot.env.example)。
+
+### qqmusic_api_base
+
+- 类型：`str | None`
+- 默认值：`None`
+- 说明：`qqmusic-api-enhanced` 后端的最终地址，不要填写会重定向的地址。
+
+### qqmusic_api_token
+
+- 类型：`str | None`
+- 默认值：`None`
+- 说明：后端鉴权 Token。配置后由宿主环境统一管理，聊天内 `#qqm api` 和 WebUI 设置页都不会覆盖它；不要发到群里。也可用环境变量 `QQMUSIC_API_TOKEN`。
+
+### qqmusic_data_dir
+
+- 类型：`Path | None`
+- 默认值：`None`（使用 `nonebot-plugin-localstore` 提供的插件数据目录）
+- 说明：插件数据目录，保存设置覆盖、KV（音源偏好、统计、订阅、定时任务）、曲库任务与临时媒体文件；默认由 `nonebot-plugin-localstore` 管理，仅需在迁移或自定义路径时手动填写。
+
+### qqmusic_web_enabled
+
+- 类型：`bool`
+- 默认值：`False`
+- 说明：是否启动本机曲库 WebUI，只监听 `127.0.0.1`。
+
+### qqmusic_web_port
+
+- 类型：`int`
+- 默认值：`37892`
+- 说明：本机曲库 WebUI 端口，`0` 表示由系统分配可用端口。
+
+### qqmusic_web_password
+
+- 类型：`str`
+- 默认值：`""`
+- 说明：WebUI 独立访问密码，启用时至少 24 个字符且不能与 API Token 相同。登录用户名为 `admin`，使用 HTTP Basic 认证。
+
+### qqmusic_ai_endpoint
+
+- 类型：`str`
+- 默认值：`""`
+- 说明：可选的 Chat Completions 完整地址（例如 `https://api.example.com/v1/chat/completions`）。远程地址必须使用 HTTPS，仅允许本机 HTTP。留空时不启用内置规划器，仍可通过 `register_planner` 注册自己的规划器。
+
+### qqmusic_ai_model
+
+- 类型：`str`
+- 默认值：`""`
+- 说明：`#qqmAI` 与语义任务使用的模型名。与 `qqmusic_ai_endpoint` 同时填写才会启用内置规划器。
+
+### qqmusic_ai_key
+
+- 类型：`str`
+- 默认值：`""`
+- 说明：上述模型服务的 Bearer 密钥；只发给模型服务，不会发给音乐 API。
+
+### qqmusic
+
+- 类型：`dict`
+- 默认值：`{}`
+- 说明：插件功能配置字典，键名与 [defaults.json](nonebot_plugin_qqmusic/defaults.json) 一致，覆盖对应默认值。常用项如下：
+
+| 键 | 默认值 | 说明 |
+| --- | --- | --- |
+| `unlockV2` | `false` | 对应「？？？」开关，解锁多平台音源与更多界面 |
+| `enabledSources` | `[]` | 开启多平台后启用的音源，如 `netease`、`kugou`、`bilibili`、`subsonic` |
+| `primaryProvider` | `""` | 全局主音源，如 `qq`、`netease`、`kugou`、`subsonic`；留空兼容旧偏好 |
+| `renderListCard` | `true` | 是否生成图片卡；失败自动回退文本 |
+| `renderEngine` | `"html"` | `html` 使用与 Yunzai/Karin 同源的主题模板，`pillow` 使用本地简化绘图 |
+| `uiTheme` / `uiDark` | `"classic"` / `"浅色"` | 卡片主题 `classic` / `apple` / `nebula` / `multi` 与明暗 |
+| `sendVocal` / `uploadFile` | `true` / `true` | 语音与文件投递开关 |
+| `sendNativeCard` | `false` | OneBot V11 原生 QQ 音乐卡 |
+| `localLibrary` | `true` | 本地曲库搜索与点歌 |
+| `defaultPickSong` | `false` | 接管不加前缀的「点歌」「#点歌」 |
+| `enableResolve` | `true` | 自动解析音乐分享卡片与链接 |
+| `mcpEnable` | `false` | 启用 MCP 工具与 `#qqmAI` 语义任务，超级用户也可用 `#qqmMCP 开启` |
+| `mcpAllowPlay` | `true` | 允许 MCP 发送歌曲、试听与 MV；关闭后仍可查询 |
+| `aiSingEnabled` | `false` | 开启 `#qqm翻唱` 与 MCP 演唱工具 |
+| `aiSingAdminOnly` | `true` | AI 翻唱仅超级用户可用 |
+| `aiSingProvider` | `"rvc"` | `rvc` / `gateway` / `mimo` / `speech`，详见 [AI 翻唱文档](docs/ai-sing.md) |
+| `aiSingModel` / `aiSingVoice` / `aiSingBase` / `aiSingKey` | `""` | 演唱服务模型、音色、地址与密钥 |
+| `aiSingRvcRoot` / `aiSingPython` / `aiSingIndex` | `""` | 本地 RVC 根目录、Python 路径与可选索引 |
+| `aiSingStart` / `aiSingSeconds` / `aiSingCooldown` | `0` / `60` / `60` | 截取起点、时长与用户冷却（秒） |
+
+> 超级用户（扫码登录、管理与写操作、MCP 开关、平台任务等）需在配置文件中如下配置:
+>
+> ```dotenv
+> SUPERUSERS=["your qq id"]
+> ```
+
+## 安装
+
+1. 使用 **NoneBot 2.5.x**、**Python 3.10+**（建议 3.12）与 **nonebot-adapter-onebot**，按对应 OneBot V11 实现登录机器人账号。
+2. 使用 [nb-cli](https://nb-cli.nonebot.dev/) 安装（推荐）：
+
+   ```bash
+   nb plugin install nonebot-plugin-qqmusic
+   ```
+
+   或使用 pip 安装：
+
+   ```bash
+   pip install nonebot-plugin-qqmusic
+   ```
+
+   也可以直接从 GitHub 安装开发版：
+
+   ```bash
+   pip install "git+https://github.com/zaras123/nonebot-plugin-qqmusic.git"
+   ```
+
+   安装后确认 NoneBot 的 `.env` 中已加载插件（`PLUGINS=["nonebot_plugin_qqmusic"]` 或由 nb-cli 自动写入），重启机器人。
+3. 卡片主题需要 Playwright：执行 `python -m playwright install chromium`（已有系统 Chrome/Edge 时通常无需下载）。缺少浏览器时不会报错，会回退到 Pillow 简化卡片或文本。
+4. 语音、文件与试听需要宿主机安装 FFmpeg（含 `ffprobe`）并加入 `PATH`；普通文字与图片卡渲染不需要 FFmpeg。
+5. 填写 API 地址与 Token，重启后由超级用户发送 `#qqm测试`，再用 `#qqm点歌 晴天`、`#qqm听1` 验证搜索与投递。
+
+## 常用命令
+
+| 功能 | 示例 |
+| --- | --- |
+| 点歌、播放、选曲 | `#qqm点歌 晴天`、`#qqm听1`、`#qqm播放 晴天` |
+| 歌词、试听、海报 | `#qqm歌词1`、`#qqm试听1`、`#qqm海报1` |
+| 热搜、发现 | `#qqm热搜`、`#qqm排行`、`#qqm新歌`、`#qqm推荐`、`#qqm电台`、`#qqm日推`、`#qqm收藏` |
+| 歌手 / 专辑 / 歌单 / 评论 | `#qqm歌手 周杰伦`、`#qqm专辑 叶惠美`、`#qqm歌单 华语`、`#qqm评论 晴天` |
+| MV | `#qqmMV 搜索 周杰伦`、`#qqmMV 播放1`、`#qqmMV 下载1` |
+| 多音源与主音源 | `#qqm源`、`#qqm源 网易云`、`#qqm平台`、`#qqm网易云点歌 晴天`、`#qqm网易云排行` |
+| 自建音乐 | `#qqm自建 状态`、`#qqm自建 专辑 关键词`、`#qqm自建 随机`、`#qqmNavidrome点歌 关键词` |
+| 分享解析 | QQ 音乐链接与分享卡片；Spotify / Apple Music 链接由 API 匹配可播放歌曲 |
+| 登录与账号 | 超级用户私聊 `#qqm登录`、`#qqm登录微信`、`#qqm登录qq`、`#qqm状态`、`#qqm登录帮助` |
+| 账号写操作 | `#qqm账号操作`；需要超级用户私聊，并以「确认」结尾 |
+| 演出票务 | `#qqm演唱会`、`#qqm演出 北京`、`#qqm演出详情1`、`#qqm演出下一页` |
+| 订阅与定时 | `#qqm订阅 歌手`、`#qqm订阅列表`、`#qqm定时 8:30 晴天`、`#qqm定时列表`（以群管理员/超级用户权限为准） |
+| 听歌统计与勋章 | `#qqm听歌`、`#qqm听歌榜 本周`、`#qqm听歌状态`、`#qqm勋章` |
+| 平台任务 | `#qqm刷歌帮助`、`#qqm平台任务 网易云`；仅超级用户，写操作需「确认」 |
+| AI 翻唱 | `#qqm翻唱 歌名`；需在 `QQMUSIC` 中开启 `aiSingEnabled` 并配置服务 |
+| AI 与 MCP | `#qqmMCP 状态`、`#qqmMCP 开启`（超级用户）、`#qqmAI 来首晴天`；详见 [MCP 文档](docs/mcp/nonebot.md) |
+| 设置与日志 | `#qqm设置`、`#qqm界面 深色`、`#qqm音质 flac`；`#qqm更新日志` 查看当前版本更新内容 |
+
+点歌按 OneBot 实例、会话、用户隔离，个人最近列表优先，无个人列表时退回本会话最新列表。点击播放或收到文件不代表用户实际听完；本地统计只记录成功走过音频投递路径的曲目时长。多平台音源需要先打开「？？？」(`unlockV2`) 并在 `enabledSources` 中启用对应平台，实际可用性取决于后端与账号权益。
+
+## 本地曲库 WebUI
+
+设置 `QQMUSIC_WEB_ENABLED=true`、`QQMUSIC_WEB_PASSWORD`（至少 24 字符）并重启后，打开 `http://127.0.0.1:37892/`（用户名 `admin`，密码为上面设置的独立密码）。页面与 Yunzai / Karin 分支共用同一套 HTML/CSS/主逻辑，分为「曲库检索 / 发送任务 / 说明」，支持批量勾选歌曲、选择已连接 OneBot 的群聊并查看发送进度。右上角「插件设置」只配置 API 地址、Token 与 MCP 开关；未配置 Token 时搜索和发送会在服务端直接拒绝。
+
+页面仅监听回环地址，校验 `Host`、`Origin`、`X-QQMusic` 请求头与 Basic 认证；带签名的音频地址只由服务端获取，不会回传给浏览器。
+
+## AI 翻唱与 MCP
+
+- **AI 翻唱**：默认关闭。在 `QQMUSIC` 中配置 `aiSingProvider` 对应服务并设置 `aiSingEnabled: true`，建议首次保留 `aiSingAdminOnly: true`。支持本地 RVC、翻唱网关、MiMo 歌词演唱与兼容 OpenAI 的 TTS，配置步骤见 [docs/ai-sing.md](docs/ai-sing.md)。
+- **MCP**：`mcpEnable` 开启后，插件会在本机启动一个仅监听 `127.0.0.1` 的一次性业务桥，并通过官方 Python MCP SDK 启动 stdio 客户端，暴露 39 个独立工具。AI 插件可直接调用导出的 Python 接口：
+
+  ```python
+  from nonebot_plugin_qqmusic import (
+      list_music_tools, call_music_tool, run_music_task, register_planner,
+  )
+
+  tools = await list_music_tools(bot, event)          # 当前会话可见工具
+  result = await call_music_tool(bot, event, "qqmusic_search", {"keyword": "晴天"})
+  results = await run_music_task(bot, event)          # 使用已配置/注册的规划器
+  ```
+
+  所有调用都必须传入来自 OneBot V11 的真实事件对象，发送目标与会话身份只取自该事件。详见 [docs/mcp/nonebot.md](docs/mcp/nonebot.md)。
+
+## 适配器与投递
+
+本分支仅支持 **OneBot V11**（`~onebot.v11`），适用于 NapCat、Lagrange、LLOneBot 等兼容实现。文本、图片卡、语音、文件、视频与原生音乐卡按 OneBot API 能力投递；音频下载或格式校验失败时会尝试降级音源、转码或在配置允许时发送文件。账号权限、文件大小、OneBot 实现差异仍会影响实际投递结果。
+
+## 本地开发
+
+```bash
+python -m venv .venv
+. .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -e ".[test,browser]"
+python -m playwright install chromium   # 可选，卡片 HTML 渲染
+pytest -q
+```
+
+测试使用本地模拟的 OneBot 事件、API、MCP 与媒体夹具，不会连接真实 QQ 账号或云端模型。发布前请确认 `CHANGELOG.md` 与 `pyproject.toml` 中的版本号一致。
